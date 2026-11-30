@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import { DIFFICULTY_SETTINGS } from './difficulty';
 import { Maze, type Direction, type Passage } from './maze';
-import { isTrapImminent, isTrapped, shouldWarn } from './trap';
+import { isTrapImminent, isTrapped, livesAfterTrap, shouldWarn } from './trap';
 
 /**
  * Shorthand for an open gap on one side of a cell.
@@ -50,6 +50,18 @@ describe('isTrapped', () => {
 
   it('never springs on the solution route', () => {
     expect(isTrapped(0, 2)).toBe(false); // depth 0 is on the route, below any limit
+  });
+});
+
+// A trap costs one life, or none when lives are unlimited, so the player can never run out.
+describe('livesAfterTrap', () => {
+  it('costs one life when lives are limited', () => {
+    expect(livesAfterTrap(3, false)).toBe(2);
+    expect(livesAfterTrap(1, false)).toBe(0); // the last life: the player is out
+  });
+
+  it('costs nothing when lives are unlimited', () => {
+    expect(livesAfterTrap(3, true)).toBe(3);
   });
 });
 

@@ -14,6 +14,15 @@ import { DIRECTIONS, stepCell, type Cell, type Maze } from './maze';
 export const isTrapped = (depth: number, limit: number): boolean => depth >= limit;
 
 /**
+ * Lives left once a trap has sprung.
+ *
+ * @param lives - Lives before the trap.
+ * @param unlimitedLives - True when the run has unlimited lives, so a trap costs nothing.
+ * @returns One life fewer, or the same number when lives are unlimited.
+ */
+export const livesAfterTrap = (lives: number, unlimitedLives: boolean): number => (unlimitedLives ? lives : lives - 1);
+
+/**
  * True when one more step deeper into a dead end would spring the trap, so the scene can warn the player.
  * It stays quiet at the end of a short dead end, where no deeper step exists.
  *

@@ -1,5 +1,5 @@
 ## Maze Runner
-Version: 1.1
+Version: 1.2
 
 ### Instruction
 Create a browser-based 2D game using Vite, TypeScript, and Phaser 3. The name of the game is Maze Runner.
@@ -51,6 +51,7 @@ Requirements:
     - A player can continue to move forward 2 steps into a dead-end path before they are trap and loses a live.
     - There are no player warning when the path is about to seal.
     - The sealed corridor will not stay blocked to make it more difficult so player need to remember their route.
+- Add an unlimited life mode for all difficulty levels. Add a toggle which is by default turned off on the difficult mode selection to enable unlimited life mode. When enabled, there should be no life count. The high score table should tracked that the score is from unlimited life with an asterisk next to the high score.
 - Score, high score in localStorage, pause screen.
   - Keep a top 5 high score for each difficulty mode.
   - Show the top high score for each difficulty mode in the main menu.

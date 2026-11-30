@@ -18,7 +18,7 @@ import { onKeyPress } from '../systems/KeyPress';
 import { MenuPadInput, type MenuPadEvents } from '../systems/MenuPadInput';
 import { PlayerInputSystem } from '../systems/PlayerInputSystem';
 import { createRng, randomSeed } from '../systems/rng';
-import { bankPoints, completeLevel, startRun, themeOfLevel, type RunState } from '../systems/run';
+import { bankPoints, completeLevel, startRun, themeOfLevel, type RunSettings, type RunState } from '../systems/run';
 import { parTimeMs } from '../systems/score';
 import { THEMES, type ThemeId } from '../systems/themes';
 import { decideLevelEnd, type MatchResult } from '../systems/versus';
@@ -35,6 +35,9 @@ import type { ResultData } from './ResultScene';
  */
 type Phase = 'intro' | 'playing' | 'cleared' | 'gameOver';
 
+/** Choices of the run played when the scene starts without one, which normal play never does. */
+const FALLBACK_SETTINGS: RunSettings = { difficulty: 'normal', playerCount: 1, unlimitedLives: false };
+
 /** Scene data for PlayScene: sent by the menu and result screens (a new run), the level-complete screen (the next level) and the pause menu's Restart. */
 export interface PlaySceneData {
   /** The run being played: the difficulty, the players, the 1-based level to play and the points banked so far. */
@@ -46,7 +49,7 @@ export interface PlaySceneData {
  * Phaser reuses one instance for every level and restart, so `init` resets all per-level state.
  */
 export class PlayScene extends Phaser.Scene {
-  private run: RunState = startRun('normal'); // progress of the whole run (difficulty, players, level, points banked); replaced by the scene data in `init`
+  private run: RunState = startRun(FALLBACK_SETTINGS); // progress of the whole run (menu choices, level, points banked); replaced by the scene data in `init`
   private theme: ThemeId = 'grassland'; // look of this level (background and walls), taken from the run's theme schedule in `create`
 
   private boards: PlayerBoard[] = []; // one per player, player one first (on the left in versus)
@@ -74,7 +77,7 @@ export class PlayScene extends Phaser.Scene {
    * @param data - Scene data from the menu, level-complete or result screen, or the pause menu's Restart (see `PlaySceneData`); a missing `run` becomes a new solo Normal run.
    */
   init(data: Partial<PlaySceneData>): void {
-    this.run = data.run ?? startRun('normal');
+    this.run = data.run ?? startRun(FALLBACK_SETTINGS);
 
     // Phaser reuses this scene instance for every level and restart, so all state is reset here.
     // (`theme` and the game objects are rebuilt by `create`.)
@@ -127,6 +130,7 @@ export class PlayScene extends Phaser.Scene {
           random: createRng(decorSeed),
           textureKey: `maze-layer-${player}`,
           difficulty: run.difficulty,
+          unlimitedLives: run.unlimitedLives,
           level: run.level,
           // Par follows the length of the solution, so bigger and windier mazes allow more time.
           parMs: parTimeMs(maze.solution.length - 1), // the solution lists cells, so its length in steps is one fewer
@@ -138,16 +142,16 @@ export class PlayScene extends Phaser.Scene {
     }
 
     // Status bar with the starting values; its pause button opens the pause menu.
-    this.hud = new Hud(this, players, () => this.pause());
+    this.hud = new Hud(this, players, run.unlimitedLives, () => this.pause());
     this.hud.setLevel(run.level);
     this.syncHud();
 
     // Created now, so a Start button still held from the previous screen is not read as a pause press.
     this.menuPad = new MenuPadInput(this);
-    // Pause menu: Resume carries on, Restart run begins a new run on the same difficulty and players, Quit returns to the main menu.
+    // Pause menu: Resume carries on, Restart run begins a new run with the same menu choices, Quit returns to the main menu.
     this.pauseOverlay = new PauseOverlay(this, {
       onResume: () => this.resume(),
-      onRestart: () => this.scene.start(SceneKey.Play, { run: startRun(run.difficulty, run.playerCount) }),
+      onRestart: () => this.scene.start(SceneKey.Play, { run: startRun(run) }),
       onQuit: () => this.scene.start(SceneKey.Menu),
     });
 

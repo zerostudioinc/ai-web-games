@@ -18,10 +18,15 @@ export interface LevelResult {
   score: LevelScore; // the score breakdown the level earned
 }
 
-/** Progress of one attempt: the chosen mode, the level about to be played, and the points each player has banked so far. */
-export interface RunState {
-  difficulty: Difficulty; // mode picked on the menu; fixed for the whole run
-  playerCount: PlayerCount; // 1, or 2 when two players race each other; fixed for the whole run
+/** The choices made on the menu; they stay fixed for the whole run. */
+export interface RunSettings {
+  difficulty: Difficulty; // mode picked on the menu
+  playerCount: PlayerCount; // 1, or 2 when two players race each other
+  unlimitedLives: boolean; // true when a trap never costs a life, so nobody can run out of lives
+}
+
+/** Progress of one attempt: the menu's choices, the level about to be played, and the points each player has banked so far. */
+export interface RunState extends RunSettings {
   /** 1-based level about to be played; LEVEL_COUNT + 1 once every maze is cleared. */
   level: number;
   totals: readonly number[]; // per player, the sum of the points of every level cleared so far
@@ -31,16 +36,16 @@ export interface RunState {
 /**
  * Starts a new attempt.
  *
- * @param difficulty - The mode chosen on the menu.
- * @param playerCount - 1 for a solo run, 2 for versus; defaults to 1.
+ * @param settings - The menu's choices; passing a finished run starts a new one with the same choices.
  * @param random - Random source that orders the level themes; defaults to a fresh one.
  * @returns A run at level 1 with no points yet.
  */
-export const startRun = (difficulty: Difficulty, playerCount: PlayerCount = 1, random: Random = createRng(randomSeed())): RunState => ({
-  difficulty,
-  playerCount,
+export const startRun = (settings: RunSettings, random: Random = createRng(randomSeed())): RunState => ({
+  difficulty: settings.difficulty,
+  playerCount: settings.playerCount,
+  unlimitedLives: settings.unlimitedLives,
   level: 1,
-  totals: Array.from({ length: playerCount }, () => 0),
+  totals: Array.from({ length: settings.playerCount }, () => 0),
   themes: themeSchedule(random, LEVEL_COUNT),
 });
 

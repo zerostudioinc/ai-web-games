@@ -16,6 +16,7 @@ const BAR_CENTER_Y = HUD_HEIGHT / 2; // vertical centre of the bar, px
 const STRIP_Y = HUD_HEIGHT + 15; // vertical centre of the versus strip under the bar, px
 const VERSUS_LEFT = 16; // x where the left player's readouts begin in versus, px
 const VERSUS_RIGHT = GAME_WIDTH / 2 + 70; // x where the right player's readouts begin: just right of the pause button, px
+const INFINITY_OFFSET = 57; // with unlimited lives, distance from the heart's centre to the infinity sign's centre at full size, px
 
 /** Where the parts of one player's readouts go, in px. */
 interface ReadoutLayout {
@@ -51,7 +52,7 @@ const versusLayout = (left: number): ReadoutLayout => ({
 
 /** What the bar shows for one player, and what it showed last, so unchanged values are not set again. */
 interface Readout {
-  hearts: Phaser.GameObjects.Image[]; // one heart per possible life, left to right
+  hearts: Phaser.GameObjects.Image[]; // one heart per possible life, left to right; empty when lives are unlimited
   time: Phaser.GameObjects.Text; // level clock, formatted m:ss.t
   score: Phaser.GameObjects.Text; // total score, with thousands separators
   shownLives: number; // lives currently drawn
@@ -65,13 +66,21 @@ interface Readout {
  * @param scene - Scene the readouts are added to.
  * @param depth - Draw order of the readouts.
  * @param layout - Where each part goes.
+ * @param unlimitedLives - True to show one heart and an infinity sign instead of a heart per life.
  * @returns The readout, starting with full lives, a zero clock and a zero score.
  */
-function buildReadout(scene: Phaser.Scene, depth: number, layout: ReadoutLayout): Readout {
-  // One heart per life.
-  const hearts = Array.from({ length: MAX_LIVES }, (_, i) =>
-    scene.add.image(layout.heartX + i * layout.heartStep, BAR_CENTER_Y, TextureKey.HeartFull).setScale(layout.heartScale).setDepth(depth),
-  );
+function buildReadout(scene: Phaser.Scene, depth: number, layout: ReadoutLayout, unlimitedLives: boolean): Readout {
+  let hearts: Phaser.GameObjects.Image[] = [];
+  if (unlimitedLives) {
+    // There are no lives to count, so nothing to update later either.
+    scene.add.image(layout.heartX, BAR_CENTER_Y, TextureKey.HeartFull).setScale(layout.heartScale).setDepth(depth);
+    scene.add.image(layout.heartX + INFINITY_OFFSET * layout.heartScale, BAR_CENTER_Y, TextureKey.InfiniteLives).setScale(layout.heartScale).setDepth(depth);
+  } else {
+    // One heart per life.
+    hearts = Array.from({ length: MAX_LIVES }, (_, i) =>
+      scene.add.image(layout.heartX + i * layout.heartStep, BAR_CENTER_Y, TextureKey.HeartFull).setScale(layout.heartScale).setDepth(depth),
+    );
+  }
   // Small captions sit just left of the value they describe, right-aligned against it and 3 px below its centre line.
   const caption = labelStyle(layout.captionSize, hex(COLOR.sky));
   scene.add.text(layout.timeCaptionX, BAR_CENTER_Y + 3, 'TIME', caption).setOrigin(1, 0.5).setDepth(depth);
@@ -91,9 +100,10 @@ export class Hud {
    *
    * @param scene - Scene the bar is added to.
    * @param playerCount - Players in the game, 1 or 2.
+   * @param unlimitedLives - True when lives are unlimited: an infinity sign replaces each player's hearts.
    * @param onPause - Runs when the pause button is clicked or tapped.
    */
-  constructor(scene: Phaser.Scene, playerCount: PlayerCount, onPause: () => void) {
+  constructor(scene: Phaser.Scene, playerCount: PlayerCount, unlimitedLives: boolean, onPause: () => void) {
     // Background strip, anchored at the screen's top-left corner.
     scene.add.image(0, 0, TextureKey.HudBar).setOrigin(0).setDepth(DEPTH);
     // Everything else sits one depth above the strip.
@@ -101,12 +111,12 @@ export class Hud {
 
     if (playerCount === 1) {
       this.levelText = scene.add.text(24, BAR_CENTER_Y, '', labelStyle(30)).setOrigin(0, 0.5).setDepth(above);
-      this.readouts.push(buildReadout(scene, above, SOLO_LAYOUT));
+      this.readouts.push(buildReadout(scene, above, SOLO_LAYOUT, unlimitedLives));
     } else {
       // Each player's half: a coloured name tag, then the same readouts in a smaller size.
       [VERSUS_LEFT, VERSUS_RIGHT].forEach((left, player) => {
         scene.add.text(left + 22, BAR_CENTER_Y, `P${player + 1}`, labelStyle(26, hex(PLAYER_COLORS[player]))).setOrigin(0.5).setDepth(above);
-        this.readouts.push(buildReadout(scene, above, versusLayout(left)));
+        this.readouts.push(buildReadout(scene, above, versusLayout(left), unlimitedLives));
       });
       // The strip under the bar: the level in the middle and each player's controls at their own edge.
       this.levelText = scene.add.text(GAME_WIDTH / 2, STRIP_Y, '', labelStyle(20)).setOrigin(0.5).setDepth(above);
@@ -130,7 +140,8 @@ export class Hud {
   }
 
   /**
-   * Full hearts for lives left, greyed-out hearts for lives lost. Only touches the hearts when the number of lives changes.
+   * Full hearts for lives left, greyed-out hearts for lives lost. Only touches the hearts when the number of lives changes;
+   * with unlimited lives there are no hearts to touch.
    *
    * @param player - 0-based player number.
    * @param lives - Lives that player has left, from 0 to `MAX_LIVES`.

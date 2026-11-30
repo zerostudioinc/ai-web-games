@@ -1,5 +1,5 @@
 /**
- * Small interface graphics: lives, exit portal, touch pad buttons, the status bar and a particle dot.
+ * Small interface graphics: lives, the unlimited-lives sign, exit portal, touch pad buttons, the status bar and a particle dot.
  */
 import type Phaser from 'phaser';
 import { GAME_WIDTH, HUD_HEIGHT, TOUCH_PAD, TextureKey } from '../config';
@@ -7,6 +7,7 @@ import { COLOR } from '../style';
 import { bake, type Gfx } from './bake';
 
 const HEART_SIZE = 42; // width and height of each heart texture, px
+const INFINITY_SIZE = { width: 60, height: 36 } as const; // size of the infinity-sign texture, px
 const PORTAL_SIZE = 128; // width and height of the exit portal texture, px
 
 /**
@@ -33,6 +34,26 @@ function drawHeart(g: Gfx, fill: number, shine: boolean): void {
   shape(2.5, COLOR.ink);
   shape(0, fill);
   if (shine) g.fillStyle(0xffffff, 0.55).fillEllipse(10, 11, 8, 5);
+}
+
+/**
+ * Draws an infinity sign that matches the status bar's text: a cream band with a dark outline and a hard drop shadow.
+ *
+ * @param g - Graphics object to draw on (a 60 x 36 px texture).
+ */
+function drawInfinity(g: Gfx): void {
+  const cx = INFINITY_SIZE.width / 2; // x of the sign's centre, px
+  const cy = 17; // y of the sign's centre, px; 1 px above the middle leaves room for the shadow
+  // A lemniscate, 44 px wide and stretched upward so its loops are round; 64 points trace it smoothly.
+  const points = Array.from({ length: 64 }, (_, i) => {
+    const t = (i / 64) * Math.PI * 2;
+    const d = 1 + Math.sin(t) ** 2;
+    return { x: cx + (22 * Math.cos(t)) / d, y: cy + (32 * Math.sin(t) * Math.cos(t)) / d };
+  });
+  const shadow = points.map(({ x, y }) => ({ x, y: y + 2 }));
+  g.lineStyle(11, COLOR.ink).strokePoints(shadow, true, true);
+  g.lineStyle(11, COLOR.ink).strokePoints(points, true, true);
+  g.lineStyle(6, COLOR.cream).strokePoints(points, true, true);
 }
 
 /**
@@ -79,7 +100,7 @@ function drawHudBar(g: Gfx): void {
 }
 
 /**
- * Bakes the interface textures: full and empty hearts, the exit portal, a touch pad key, the status bar and a spark.
+ * Bakes the interface textures: full and empty hearts, the infinity sign, the exit portal, a touch pad key, the status bar and a spark.
  *
  * @param scene - Scene used to create the textures (the boot scene).
  */
@@ -87,6 +108,7 @@ export function generateUiTextures(scene: Phaser.Scene): void {
   // A held life is a shiny heart in the life colour; a lost life is a flat blue-grey one.
   bake(scene, TextureKey.HeartFull, HEART_SIZE, HEART_SIZE, (g) => drawHeart(g, COLOR.red, true));
   bake(scene, TextureKey.HeartEmpty, HEART_SIZE, HEART_SIZE, (g) => drawHeart(g, 0x455a64, false));
+  bake(scene, TextureKey.InfiniteLives, INFINITY_SIZE.width, INFINITY_SIZE.height, drawInfinity);
   bake(scene, TextureKey.Portal, PORTAL_SIZE, PORTAL_SIZE, drawPortal);
   bake(scene, TextureKey.DpadButton, TOUCH_PAD.buttonSize, TOUCH_PAD.buttonSize, drawDpadButton);
   bake(scene, TextureKey.HudBar, GAME_WIDTH, HUD_HEIGHT, drawHudBar);
