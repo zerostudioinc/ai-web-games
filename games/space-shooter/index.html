@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- Fixed scale and no pinch-zoom: the game fills the screen and handles touch input itself. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Space Shooter</title>
+    <!-- Empty icon, so the browser does not request a missing /favicon.ico. -->
+    <link rel="icon" href="data:," />
+    <style>
+      /* The page is exactly the window: deep-space backdrop behind the letterboxed canvas, and no scrolling. */
+      html, body { margin: 0; height: 100%; background: #070b1f; overflow: hidden; }
+      /* Mount point of the Phaser canvas; touch-action none stops the browser panning or zooming on touch. */
+      #game { width: 100vw; height: 100vh; touch-action: none; }
+    </style>
+  </head>
+  <body>
+    <!-- Phaser creates its canvas inside this element (see `parent: 'game'` in src/main.ts). It plays in landscape or portrait. -->
+    <div id="game"></div>
+    <!-- Game entry point; Vite bundles it. -->
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>
