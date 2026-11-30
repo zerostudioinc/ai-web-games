@@ -302,6 +302,118 @@
         50% { transform: scale(1.18); }
       }
 
+      /* Space Shooter thumbnail: a starry sky, two rows of marching invaders, and a fighter strafing below them as it fires. */
+      .thumb.space {
+        background:
+          radial-gradient(1.6px 1.6px at 8% 18%, #fff 50%, transparent 52%),
+          radial-gradient(1.2px 1.2px at 27% 62%, #fff 50%, transparent 52%),
+          radial-gradient(1.6px 1.6px at 46% 12%, #cfe4ff 50%, transparent 52%),
+          radial-gradient(1.2px 1.2px at 63% 48%, #fff 50%, transparent 52%),
+          radial-gradient(1.8px 1.8px at 82% 24%, #fff3cf 50%, transparent 52%),
+          radial-gradient(1.2px 1.2px at 93% 70%, #fff 50%, transparent 52%),
+          radial-gradient(1.2px 1.2px at 15% 86%, #fff 50%, transparent 52%),
+          radial-gradient(1.4px 1.4px at 72% 88%, #cfe4ff 50%, transparent 52%),
+          radial-gradient(ellipse 60% 70% at 85% 110%, rgba(255, 79, 216, 0.35), transparent 70%),
+          linear-gradient(#070b1f, #1b1250);
+      }
+      /* A row of invaders marching side to side; the second row marches out of step with the first. */
+      .invaders {
+        position: absolute;
+        left: 14%;
+        display: flex;
+        gap: 12px;
+        animation: march 4s ease-in-out infinite;
+      }
+      .invaders.r1 { top: 16px; }
+      .invaders.r2 { top: 50px; left: 20%; animation-delay: -2s; }
+      /* A basic invader: a green dome with two white eyes (the ::after dot and its shadow). */
+      .invaders i {
+        position: relative;
+        width: 28px;
+        height: 22px;
+        border: 3px solid var(--ink);
+        border-radius: 50% 50% 35% 35%;
+        background: radial-gradient(circle at 35% 30%, #d4ff9a, #3fae45 70%);
+      }
+      .invaders i::after {
+        content: '';
+        position: absolute;
+        top: 6px;
+        left: 5px;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: #fff;
+        box-shadow: 10px 0 0 #fff;
+      }
+      /* A special invader: a glowing purple cyclops with one red eye. */
+      .invaders i.elite {
+        border-radius: 50%;
+        background: radial-gradient(circle at 35% 30%, #ffc2ff, #9b2fd1 70%);
+        box-shadow: 0 0 10px rgba(255, 79, 216, 0.8);
+      }
+      .invaders i.elite::after {
+        top: 5px;
+        left: 8px;
+        width: 6px;
+        height: 6px;
+        background: #ff3b3b;
+        border: 2px solid #fff;
+        box-shadow: none;
+      }
+      /* The fighter: an arrowhead hull (::before) with a glass cockpit (::after), strafing left and right. */
+      .fighter {
+        position: absolute;
+        bottom: 14px;
+        left: 46%;
+        width: 40px;
+        height: 36px;
+        animation: strafe 3.2s ease-in-out infinite;
+      }
+      .fighter::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(#ffffff, #5b95ff);
+        clip-path: polygon(50% 0, 62% 42%, 100% 82%, 100% 100%, 0 100%, 0 82%, 38% 42%);
+      }
+      .fighter::after {
+        content: '';
+        position: absolute;
+        top: 9px;
+        left: 17px;
+        width: 6px;
+        height: 11px;
+        border-radius: 50%;
+        background: #2bb3e6;
+      }
+      /* The laser, fired up from the fighter's nose over and over. */
+      .beam {
+        position: absolute;
+        left: 18px;
+        bottom: 34px;
+        width: 4px;
+        height: 16px;
+        border-radius: 2px;
+        background: #e0fdff;
+        box-shadow: 0 0 6px 2px #5ce1ff;
+        animation: zap 0.9s linear infinite;
+      }
+
+      /* March: the invaders shift right (and a touch down) at the middle of each cycle, then back. */
+      @keyframes march {
+        50% { transform: translate(64px, 5px); }
+      }
+      /* Strafe: the fighter slides left at the middle of each cycle, then back. */
+      @keyframes strafe {
+        50% { transform: translateX(-80px); }
+      }
+      /* Zap: the laser climbs and fades. */
+      @keyframes zap {
+        from { transform: translateY(0); opacity: 1; }
+        to { transform: translateY(-80px); opacity: 0; }
+      }
+
       /* Text area of a card, below the thumbnail. */
       .body {
         display: flex;
@@ -493,6 +605,26 @@
             <p>Race through 10 ever-growing mazes to find the exit, alone or against a friend. Wander too far down a dead end and the path seals behind you!</p>
             <ul class="tags">
               <li>1-2 players</li>
+              <li>Keyboard</li>
+              <li>Controller</li>
+              <li>Touch</li>
+            </ul>
+            <span class="play">Play</span>
+          </div>
+        </a>
+
+        <!-- Space Shooter. The thumbnail is a CSS animation: two rows of marching invaders above a fighter that strafes and fires. -->
+        <a class="card" href="./games/space-shooter/index.html">
+          <div class="thumb space" aria-hidden="true">
+            <span class="invaders r1"><i></i><i class="elite"></i><i></i><i></i><i class="elite"></i></span>
+            <span class="invaders r2"><i></i><i></i><i class="elite"></i><i></i></span>
+            <span class="fighter"><span class="beam"></span></span>
+          </div>
+          <div class="body">
+            <h2>Space Shooter <span class="version">%GAME_VERSION:space-shooter%</span></h2>
+            <p>Fly from Pluto to the Sun and drive 10 waves of alien invaders out of the solar system. Take cover, grab power-ups and beat the clock!</p>
+            <ul class="tags">
+              <li>1 player</li>
               <li>Keyboard</li>
               <li>Controller</li>
               <li>Touch</li>
