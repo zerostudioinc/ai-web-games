@@ -1,5 +1,5 @@
 /**
- * High-score screen: the top-5 scores of each difficulty, side by side.
+ * High-score screen: the top-5 scores of each difficulty, side by side; scores earned with unlimited lives carry an asterisk.
  */
 import Phaser from 'phaser';
 import { panelImage } from '../assets/panelArt';
@@ -8,7 +8,7 @@ import { TitleBanner } from '../entities/TitleBanner';
 import { CORNER_BUTTON, DIFFICULTY_COLORS, GAME_WIDTH, MAX_FRAME_MS, SceneKey, TextureKey } from '../config';
 import { COLOR, hex, labelStyle, plainStyle } from '../style';
 import { DIFFICULTIES, DIFFICULTY_SETTINGS, type Difficulty } from '../systems/difficulty';
-import { TOP_SCORE_COUNT, loadTopScores } from '../systems/highScores';
+import { TOP_SCORE_COUNT, UNLIMITED_MARK, loadTopScores, type HighScore } from '../systems/highScores';
 import { onKeyPress } from '../systems/KeyPress';
 import { MenuPadInput } from '../systems/MenuPadInput';
 import { formatScore } from '../systems/score';
@@ -57,8 +57,9 @@ export class HighScoresScene extends Phaser.Scene {
     // Back button in the top-left corner, the same size and place as the menu's High Scores button.
     const { width, height, fontSize, margin } = CORNER_BUTTON;
     new Button(this, margin + width / 2, margin + height / 2 - 2, { width, height, label: 'Back', fontSize, color: 0x90caf9, onClick: () => this.back() });
-    // Key hint near the bottom edge.
-    this.add.text(cx, 664, 'Press Esc, Enter or H (or controller A / Start) to go back', labelStyle(20)).setOrigin(0.5);
+    // What the asterisk means, under the panels, then the key hint near the bottom edge.
+    this.add.text(cx, 638, `${UNLIMITED_MARK} Played with unlimited lives`, labelStyle(20, '#ffd54f')).setOrigin(0.5);
+    this.add.text(cx, 676, 'Press Esc, Enter or H (or controller A / Start) to go back', labelStyle(20)).setOrigin(0.5);
 
     // Keyboard shortcuts; `onKeyPress` ignores auto-repeat and removes the listeners when the scene shuts down.
     onKeyPress(this, ['ESC', 'ENTER', 'SPACE', 'H'], () => this.back());
@@ -109,12 +110,14 @@ export class HighScoresScene extends Phaser.Scene {
     const scores = loadTopScores(difficulty);
     for (let rank = 0; rank < TOP_SCORE_COUNT; rank++) {
       const y = PANEL_TOP + HEADING_HEIGHT + 10 + rank * ROW_HEIGHT + ROW_HEIGHT / 2; // centre y of this row, which starts 10 px below the heading
-      const score = scores[rank]; // undefined when this rank is empty
+      const entry: HighScore | undefined = scores[rank]; // undefined when this rank is empty
       // Medal disc (44 px in from the left edge, 22 px radius) with the 1-based rank on it.
       this.add.circle(left + 44, y, 22, MEDALS[rank]).setStrokeStyle(3, COLOR.ink);
       this.add.text(left + 44, y, `${rank + 1}`, plainStyle(28, ink)).setOrigin(0.5);
       // The score is right-aligned 32 px in from the panel's right edge, in grey when the rank is empty.
-      this.add.text(left + PANEL_WIDTH - 32, y, score === undefined ? '-' : formatScore(score), plainStyle(40, score === undefined ? '#9aa9b3' : ink)).setOrigin(1, 0.5);
+      this.add.text(left + PANEL_WIDTH - 32, y, entry === undefined ? '-' : formatScore(entry.score), plainStyle(40, entry === undefined ? '#9aa9b3' : ink)).setOrigin(1, 0.5);
+      // An unlimited-lives score gets its asterisk in the margin, so the digits of every row stay lined up.
+      if (entry?.unlimited) this.add.text(left + PANEL_WIDTH - 30, y - 6, UNLIMITED_MARK, plainStyle(32, '#c2410c')).setOrigin(0, 0.5);
     }
   }
 

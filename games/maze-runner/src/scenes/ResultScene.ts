@@ -9,7 +9,7 @@ import { TitleBanner } from '../entities/TitleBanner';
 import { GAME_WIDTH, MAX_FRAME_MS, PLAYER_COLORS, SceneKey, TextureKey } from '../config';
 import { COLOR, hex, labelStyle, plainStyle } from '../style';
 import { DIFFICULTY_SETTINGS } from '../systems/difficulty';
-import { recordScores, type RecordedScore } from '../systems/highScores';
+import { formatHighScore, recordScores, type RecordedScore } from '../systems/highScores';
 import { LEVEL_COUNT } from '../systems/levels';
 import { onKeyPress } from '../systems/KeyPress';
 import { MenuPadInput } from '../systems/MenuPadInput';
@@ -64,7 +64,8 @@ export class ResultScene extends Phaser.Scene {
 
     // The scores are saved once, when the screen opens; replaying starts a brand new run.
     // In versus the better score goes in first, so each rank shown is the place that score finally holds.
-    this.recorded = recordScores(this.run.difficulty, this.run.totals);
+    const { difficulty, totals, unlimitedLives } = this.run;
+    this.recorded = recordScores(difficulty, totals.map((score) => ({ score, unlimited: unlimitedLives })));
 
     // Same backdrop as the menu.
     this.add.image(0, 0, TextureKey.MenuBackground).setOrigin(0);
@@ -98,9 +99,10 @@ export class ResultScene extends Phaser.Scene {
         ? [{ text: 'YOU ESCAPED!', y: 110, size: 100, top: '#fff59d', bottom: '#ff7043' }]
         : [{ text: 'GAME OVER', y: 110, size: 100, top: '#ffcdd2', bottom: '#e53935' }],
     );
-    // One line under the heading: all levels cleared, or how far the runner got.
+    // One line under the heading: all levels cleared, or how far the runner got (only possible with limited lives).
+    const lives = this.run.unlimitedLives ? ' with unlimited lives' : '';
     this.add
-      .text(cx, 200, this.won ? `All ${LEVEL_COUNT} mazes cleared on ${label}!` : `You reached level ${this.run.level} of ${LEVEL_COUNT} on ${label}`, labelStyle(32))
+      .text(cx, 200, this.won ? `All ${LEVEL_COUNT} mazes cleared on ${label}${lives}!` : `You reached level ${this.run.level} of ${LEVEL_COUNT} on ${label}`, labelStyle(32))
       .setOrigin(0.5);
 
     // Score card: the final score, which is the sum of the points of every cleared level.
@@ -111,9 +113,9 @@ export class ResultScene extends Phaser.Scene {
     // `rank` is the 0-based place in the top five (null when the score missed the table); `top` is the table, highest first.
     const { rank, top } = this.recorded[0];
     // One line under the card: a large gold announcement for a new high score (rank shown 1-based),
-    // otherwise the best saved score for this difficulty, or a dash when none is saved.
+    // otherwise the best saved score for this difficulty (with its asterisk if it was earned with unlimited lives), or a dash when none is saved.
     const note =
-      rank !== null ? `NEW HIGH SCORE!  #${rank + 1} on ${label}` : `Best on ${label}: ${top[0] === undefined ? '-' : formatScore(top[0])}`;
+      rank !== null ? `NEW HIGH SCORE!  #${rank + 1} on ${label}` : `Best on ${label}: ${top[0] === undefined ? '-' : formatHighScore(top[0])}`;
     this.add.text(cx, 506, note, labelStyle(rank !== null ? 38 : 28, rank !== null ? '#ffd54f' : undefined)).setOrigin(0.5);
   }
 
@@ -134,10 +136,13 @@ export class ResultScene extends Phaser.Scene {
         ? { text: "IT'S A DRAW!", y: 105, size: 92, top: '#eceff1', bottom: '#78909c' }
         : { text: `PLAYER ${winner + 1} WINS!`, y: 105, size: 92, top: '#fff59d', bottom: '#ff7043' },
     ]);
-    // One line under the heading: why the match ended.
+    // One line under the heading: why the match ended. Nobody runs out of lives when they are unlimited.
     let reason: string;
     if (match.reason === 'completed') {
-      reason = `Both players cleared all ${LEVEL_COUNT} mazes on ${label}${winner === null ? ' with the same score' : ' - the higher score wins'}`;
+      const { unlimitedLives } = this.run;
+      const lives = unlimitedLives ? ' with unlimited lives' : '';
+      const ending = winner !== null ? ' - the higher score wins' : unlimitedLives ? ' and the same score' : ' with the same score';
+      reason = `Both players cleared all ${LEVEL_COUNT} mazes on ${label}${lives}${ending}`;
     } else if (winner === null) {
       reason = `Both players ran out of lives on level ${this.run.level} of ${LEVEL_COUNT} on ${label}`;
     } else {
@@ -167,7 +172,7 @@ export class ResultScene extends Phaser.Scene {
       this.add.text(x, top + 150, formatScore(total), plainStyle(72, ink)).setOrigin(0.5);
       // The high-score note: the place in the top five (rank shown 1-based), or the best saved score for this difficulty.
       const { rank, top: table } = this.recorded[player];
-      const note = rank !== null ? `NEW HIGH SCORE!  #${rank + 1}` : `Best: ${table[0] === undefined ? '-' : formatScore(table[0])}`;
+      const note = rank !== null ? `NEW HIGH SCORE!  #${rank + 1}` : `Best: ${table[0] === undefined ? '-' : formatHighScore(table[0])}`;
       this.add.text(x, top + 212, note, plainStyle(rank !== null ? 30 : 24, rank !== null ? '#c2410c' : '#6b7f8c')).setOrigin(0.5);
     });
   }
@@ -189,12 +194,12 @@ export class ResultScene extends Phaser.Scene {
     if (events.confirm || events.start) this.playAgain();
   }
 
-  /** Starts a fresh run on the same difficulty and players, unless the screen opened less than `INPUT_DELAY_MS` ago. */
+  /** Starts a fresh run with the same menu choices, unless the screen opened less than `INPUT_DELAY_MS` ago. */
   private playAgain(): void {
     // A key or button still held from the end of the run must not skip this screen straight away.
     if (this.sinceOpenMs < INPUT_DELAY_MS) return;
-    // A brand-new run: level 1 with no points, keeping the difficulty and the players.
-    this.scene.start(SceneKey.Play, { run: startRun(this.run.difficulty, this.run.playerCount) });
+    // A brand-new run: level 1 with no points, keeping the difficulty, the players and the lives setting.
+    this.scene.start(SceneKey.Play, { run: startRun(this.run) });
   }
 
   /** Returns to the main menu, unless the screen opened less than `INPUT_DELAY_MS` ago. */

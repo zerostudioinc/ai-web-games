@@ -7,7 +7,7 @@ import { panelImage } from '../assets/panelArt';
 import { DIFFICULTY_COLORS } from '../config';
 import { COLOR, hex, plainStyle } from '../style';
 import { DIFFICULTY_SETTINGS, type Difficulty } from '../systems/difficulty';
-import { formatScore } from '../systems/score';
+import { formatHighScore, type HighScore } from '../systems/highScores';
 
 const WIDTH = 270; // card width, px; the menu fits four cards side by side
 const HEIGHT = 256; // card height, px
@@ -28,11 +28,11 @@ export class DifficultyCard extends Phaser.GameObjects.Container {
    * @param x - Centre x in px.
    * @param y - Centre y in px.
    * @param difficulty - Which difficulty the card describes; it sets the heading, the trap depth, the warning and seal notes and the score multiplier shown.
-   * @param best - Best score for this difficulty, or 0 if none yet (shown as a dash).
+   * @param best - Best saved entry for this difficulty (an unlimited-lives score shows its asterisk), or undefined if none yet (shown as a dash).
    * @param onChoose - Runs when the card is clicked or tapped.
    * @param onHover - Runs when the pointer moves onto the card, so the scene can move its selection there.
    */
-  constructor(scene: Phaser.Scene, x: number, y: number, difficulty: Difficulty, best: number, onChoose: () => void, onHover: () => void) {
+  constructor(scene: Phaser.Scene, x: number, y: number, difficulty: Difficulty, best: HighScore | undefined, onChoose: () => void, onHover: () => void) {
     super(scene, x, y);
     const settings = DIFFICULTY_SETTINGS[difficulty];
     // The container's origin is its centre, so the card's top-left corner is at (-w/2, -h/2).
@@ -73,7 +73,7 @@ export class DifficultyCard extends Phaser.GameObjects.Container {
     this.add(text(0, top + 176, `Score x${settings.scoreMultiplier.toFixed(2)}`, 22, '#c2410c'));
     // Best score so far, under a small grey caption; a greyed-out dash when there is none yet.
     this.add(text(0, top + 204, 'BEST', 18, '#6b7f8c'));
-    this.add(text(0, top + 230, best > 0 ? formatScore(best) : '-', 38, best > 0 ? ink : '#9aa9b3'));
+    this.add(text(0, top + 230, best ? formatHighScore(best) : '-', 38, best ? ink : '#9aa9b3'));
 
     this.setSize(WIDTH, HEIGHT);
     // Container hit areas are measured from the top-left corner, not the centre.

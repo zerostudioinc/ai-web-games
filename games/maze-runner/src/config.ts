@@ -74,6 +74,7 @@ export const TextureKey = {
   HudBar: 'hud-bar', // status bar along the top of the play screen
   HeartFull: 'heart-full', // a life the runner still has
   HeartEmpty: 'heart-empty', // a life that has been lost
+  InfiniteLives: 'infinite-lives', // infinity sign shown beside one heart, instead of the hearts, when lives are unlimited
   Portal: 'exit-portal', // marker drawn just beyond the exit gap
   DpadButton: 'dpad-button', // one arrow button of the on-screen pad
   Spark: 'spark', // small white dot used for menu sparkles and confetti

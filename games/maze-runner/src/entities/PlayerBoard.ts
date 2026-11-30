@@ -15,7 +15,7 @@ import type { Random } from '../systems/rng';
 import type { LevelResult } from '../systems/run';
 import { formatScore, levelScore } from '../systems/score';
 import type { ThemePalette } from '../systems/themes';
-import { isTrapped, shouldWarn } from '../systems/trap';
+import { isTrapped, livesAfterTrap, shouldWarn } from '../systems/trap';
 import type { PlayerStatus } from '../systems/versus';
 import type { PlayerInputSystem } from '../systems/PlayerInputSystem';
 
@@ -46,6 +46,7 @@ export interface BoardOptions {
   random: Random; // random source for the maze decoration; the same sequence paints the same picture
   textureKey: string; // key of the baked maze texture; every board on screen needs its own
   difficulty: Difficulty; // the mode being played: it sets the trap depth, the warning and the score multiplier
+  unlimitedLives: boolean; // true when a trap costs no life, so the player can never be eliminated
   level: number; // 1-based level being played
   parMs: number; // par time of the level's maze, ms
   input: StepSource; // where this player's steps come from
@@ -145,7 +146,7 @@ export class PlayerBoard {
   /**
    * Lives left on this level.
    *
-   * @returns A number from 0 to `MAX_LIVES`.
+   * @returns A number from 0 to `MAX_LIVES`; it stays at `MAX_LIVES` when lives are unlimited.
    */
   get lives(): number {
     return this.livesLeft;
@@ -331,8 +332,8 @@ export class PlayerBoard {
   }
 
   /**
-   * Waits for the runner to reach the doomed cell, then seals the path behind them, costs a life and shows the TRAPPED banner.
-   * The last life eliminates the player instead of sending the runner back to the start.
+   * Waits for the runner to reach the doomed cell, then seals the path behind them, costs a life (unless lives are unlimited)
+   * and shows the TRAPPED banner. The last life eliminates the player instead of sending the runner back to the start.
    */
   private updateTrapping(): void {
     // Wait for the runner to reach the doomed cell, then bring the wall down behind them.
@@ -344,10 +345,11 @@ export class PlayerBoard {
     this.maze.seal(cell, direction);
     // The view only draws the slab; the call above is what actually blocks the way.
     this.view.sealPassage(cell, direction);
-    // Feedback: a 260 ms camera shake (solo only: it would shake the other player's board too), the runner reeling for TRAP_MS and one heart less.
+    // Feedback: a 260 ms camera shake (solo only: it would shake the other player's board too), the runner reeling for TRAP_MS and,
+    // unless lives are unlimited, one heart less.
     if (!this.options.compact) this.scene.cameras.main.shake(260, 0.006);
     this.runner.stun(TRAP_MS);
-    this.livesLeft -= 1;
+    this.livesLeft = livesAfterTrap(this.livesLeft, this.options.unlimitedLives);
     this.toast.hide(); // the dead-end warning no longer applies
 
     // Out of lives: a longer banner, and the player is out. Otherwise the runner is sent back once the banner is done.

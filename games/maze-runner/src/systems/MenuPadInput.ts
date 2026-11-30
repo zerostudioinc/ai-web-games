@@ -8,14 +8,15 @@ import { stickDirection } from './padDirection';
 const MAX_PADS = 4;
 // Button indices of the standard gamepad mapping.
 const FACE_BUTTONS = [0, 1, 2, 3] as const; // A, B, X and Y on a standard controller; any of them confirms
+const SHOULDER_BUTTONS = [4, 5] as const; // left and right bumpers
 const SELECT_BUTTON = 8; // Back / View
 const START_BUTTON = 9;
 
 /** The menu actions a controller can trigger. */
-const KEYS = ['confirm', 'select', 'start', 'left', 'right', 'up', 'down'] as const;
+const KEYS = ['confirm', 'shoulder', 'select', 'start', 'left', 'right', 'up', 'down'] as const;
 /**
- * One flag per menu action: `confirm` is any face button, `select` and `start` are the Back / View and Start buttons,
- * and the four directions come from the D-pad or the left stick.
+ * One flag per menu action: `confirm` is any face button, `shoulder` either bumper, `select` and `start` are the Back / View
+ * and Start buttons, and the four directions come from the D-pad or the left stick.
  */
 export type MenuPadEvents = Record<(typeof KEYS)[number], boolean>;
 
@@ -24,7 +25,7 @@ export type MenuPadEvents = Record<(typeof KEYS)[number], boolean>;
  *
  * @returns An object whose flags are all false.
  */
-const noEvents = (): MenuPadEvents => ({ confirm: false, select: false, start: false, left: false, right: false, up: false, down: false });
+const noEvents = (): MenuPadEvents => ({ confirm: false, shoulder: false, select: false, start: false, left: false, right: false, up: false, down: false });
 
 /**
  * Reads every connected controller for menu navigation and reports each press once.
@@ -71,6 +72,7 @@ export class MenuPadInput {
 
       // Any face button confirms; a button missing from the pad's list counts as not pressed.
       if (FACE_BUTTONS.some((button) => pad.buttons[button]?.pressed)) state.confirm = true;
+      if (SHOULDER_BUTTONS.some((button) => pad.buttons[button]?.pressed)) state.shoulder = true;
       if (pad.buttons[SELECT_BUTTON]?.pressed) state.select = true;
       if (pad.buttons[START_BUTTON]?.pressed) state.start = true;
 

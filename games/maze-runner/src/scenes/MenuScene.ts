@@ -1,16 +1,18 @@
 /**
- * Main menu: the title, a choice of one player or two players versus, a card per difficulty showing its best score,
- * corner buttons for High Scores and Home, the game's version in the bottom-right corner and a copyright notice at the bottom centre.
+ * Main menu: the title, a choice of one player or two players versus, an unlimited-lives switch, a card per difficulty showing
+ * its best score, corner buttons for High Scores and Home, the game's version in the bottom-right corner and a copyright notice
+ * at the bottom centre.
  */
 import Phaser from 'phaser';
 import { IDLE_FRAME, runnerFrameKey, runnerWalkKey } from '../assets/runnerArt';
 import { Button } from '../entities/Button';
 import { DifficultyCard } from '../entities/DifficultyCard';
 import { TitleBanner } from '../entities/TitleBanner';
+import { Toggle } from '../entities/Toggle';
 import { COPYRIGHT_LABEL, CORNER_BUTTON, GAME_HEIGHT, GAME_WIDTH, MAX_FRAME_MS, SceneKey, TextureKey, VERSION_LABEL } from '../config';
 import { labelStyle } from '../style';
 import { DIFFICULTIES, type Difficulty } from '../systems/difficulty';
-import { bestScore } from '../systems/highScores';
+import { bestScore, UNLIMITED_MARK } from '../systems/highScores';
 import { onKeyPress } from '../systems/KeyPress';
 import { LEVEL_COUNT } from '../systems/levels';
 import { MenuPadInput } from '../systems/MenuPadInput';
@@ -21,10 +23,11 @@ const HOME_URL = '../../index.html'; // from games/<name>/index.html to the site
 const VERSION_FONT_SIZE = 16; // px; small, so the version label stays unobtrusive
 const COPYRIGHT_FONT_SIZE = 14; // px; tiny, so the copyright notice stays unobtrusive
 const CARD_SPACING = 304; // distance between the centres of neighbouring difficulty cards, px
-const CARD_Y = 475; // centre y of the difficulty cards, px; keeps a selected card's ring clear of the player-count buttons above and the key hint below
+const CARD_Y = 475; // centre y of the difficulty cards, px; keeps a selected card's ring clear of the options row above and the key hint below
 const TAGLINE_Y = 238; // centre y of the one-line goal under the title, px
-const MODE_Y = 290; // centre y of the two player-count buttons, px; their ring stays clear of the tagline above and of a selected card's ring below
-const MODE_BUTTON = { width: 290, height: 46, fontSize: 24, gap: 24 } as const; // size of a player-count button, its label size and the gap between the two, px
+const MODE_Y = 290; // centre y of the options row (player-count buttons and unlimited-lives switch), px; clear of the tagline above and of a selected card's ring below
+const MODE_BUTTON = { width: 250, height: 46, fontSize: 24, gap: 20 } as const; // size of a player-count button, its label size and the gap between the two, px
+const LIVES_TOGGLE = { width: 330, gap: 44, fontSize: 22, color: 0xf48fb1 } as const; // the unlimited-lives switch at the right end of the options row: width, gap before it and label size (px), plate colour
 /** The player-count choices, left to right: how many play, the button's label and its colour (0xRRGGBB). */
 const MODES: readonly { count: PlayerCount; label: string; color: number }[] = [
   { count: 1, label: '1 PLAYER', color: 0x4fc3f7 },
@@ -51,6 +54,7 @@ export class MenuScene extends Phaser.Scene {
   private tagline!: Phaser.GameObjects.Text; // one-line goal under the title; it follows the chosen number of players
   private modeButtons: Button[] = []; // the player-count buttons, in `MODES` order (left to right)
   private modeRing!: Phaser.GameObjects.Graphics; // white outline round the chosen player-count button
+  private livesToggle!: Toggle; // the unlimited-lives switch
   private runner!: Phaser.GameObjects.Sprite; // decorative runner jogging along the bottom of the screen
   private pad!: MenuPadInput; // controller input for choosing, starting and opening the high scores
   private cards: DifficultyCard[] = []; // one card per difficulty, in `DIFFICULTIES` order (left to right)
@@ -58,6 +62,8 @@ export class MenuScene extends Phaser.Scene {
   private selected = DEFAULT_CARD; // 0-based index of the highlighted card; Enter, Space or Start starts that difficulty
   // Players of the next run. It is not reset in `init`, so coming back from a game keeps the choice made before it.
   private playerCount: PlayerCount = 1;
+  // Whether the next run has unlimited lives; off until switched on, and kept across visits like `playerCount`.
+  private unlimitedLives = false;
   // Time since the menu opened, ms. Counted from frame deltas, since `time.now` can be stale right after a restart.
   private clockMs = 0;
 
@@ -75,7 +81,7 @@ export class MenuScene extends Phaser.Scene {
     this.clockMs = 0;
   }
 
-  /** Builds the backdrop, sparks, title, player-count buttons, difficulty cards, corner buttons, key hints, version, copyright notice and jogging runner, then starts listening for input. */
+  /** Builds the backdrop, sparks, title, options row, difficulty cards, corner buttons, key hints, version, copyright notice and jogging runner, then starts listening for input. */
   create(): void {
     const cx = GAME_WIDTH / 2; // x of the screen's centre line, px
     // Full-screen backdrop, shared with the high-score and result screens.
@@ -100,21 +106,34 @@ export class MenuScene extends Phaser.Scene {
     // The goal in one line; `setMode` fills it in.
     this.tagline = this.add.text(cx, TAGLINE_Y, '', labelStyle(24)).setOrigin(0.5);
 
-    // Two buttons choose how many play, side by side: one player, or two racing each other. `setMode` rings the chosen one.
+    // The options row, centred: two buttons choose how many play (one player, or two racing each other), and the switch on the
+    // right turns unlimited lives on or off. `setMode` rings the chosen player count.
+    const rowWidth = MODE_BUTTON.width * 2 + MODE_BUTTON.gap + LIVES_TOGGLE.gap + LIVES_TOGGLE.width;
+    const rowLeft = cx - rowWidth / 2; // x of the row's left edge, px
     this.modeRing = this.add.graphics();
     MODES.forEach(({ count, label, color }, index) => {
-      const x = cx + (index === 0 ? -1 : 1) * (MODE_BUTTON.width / 2 + MODE_BUTTON.gap / 2); // centre x of this button, px
+      const x = rowLeft + MODE_BUTTON.width / 2 + index * (MODE_BUTTON.width + MODE_BUTTON.gap); // centre x of this button, px
       this.modeButtons.push(
         new Button(this, x, MODE_Y, { width: MODE_BUTTON.width, height: MODE_BUTTON.height, label, fontSize: MODE_BUTTON.fontSize, color, onClick: () => this.setMode(count) }),
       );
     });
     this.setMode(this.playerCount);
+    this.livesToggle = new Toggle(this, rowLeft + rowWidth - LIVES_TOGGLE.width / 2, MODE_Y, {
+      width: LIVES_TOGGLE.width,
+      height: MODE_BUTTON.height,
+      label: 'UNLIMITED LIVES',
+      fontSize: LIVES_TOGGLE.fontSize,
+      color: LIVES_TOGGLE.color,
+      icon: TextureKey.HeartFull,
+      onToggle: () => this.toggleLives(),
+    }).setOn(this.unlimitedLives);
 
     // One card per difficulty, spread evenly around the centre line: clicking a card starts that difficulty, hovering it highlights it.
+    const bests = DIFFICULTIES.map((difficulty) => bestScore(difficulty)); // each difficulty's best saved entry, undefined when there is none
     DIFFICULTIES.forEach((difficulty, index) => {
       const x = cx + (index - (DIFFICULTIES.length - 1) / 2) * CARD_SPACING; // centre x of this card, px
-      // The card shows this difficulty's best saved score (0 when there is none).
-      const card = new DifficultyCard(this, x, CARD_Y, difficulty, bestScore(difficulty), () => this.startGame(difficulty), () => this.select(index));
+      // The card shows this difficulty's best saved score (a dash when there is none).
+      const card = new DifficultyCard(this, x, CARD_Y, difficulty, bests[index], () => this.startGame(difficulty), () => this.select(index));
       this.cards.push(card);
     });
     // Normal is highlighted to begin with.
@@ -148,19 +167,31 @@ export class MenuScene extends Phaser.Scene {
     }
     // Tiny copyright notice at the bottom centre, level with the version label.
     this.add.text(cx, GAME_HEIGHT - margin, COPYRIGHT_LABEL, labelStyle(COPYRIGHT_FONT_SIZE)).setOrigin(0.5, 1).setDepth(10);
+    // What a best score's asterisk means, in the bottom-left corner, when a card shows one.
+    if (bests.some((best) => best?.unlimited)) {
+      this.add.text(margin, GAME_HEIGHT - margin, `${UNLIMITED_MARK} Played with unlimited lives`, labelStyle(VERSION_FONT_SIZE)).setOrigin(0, 1).setDepth(10);
+    }
 
     // Controls hint above the running track.
-    this.add.text(cx, 630, `Up-Down: players  |  Left-Right: difficulty  |  Enter or 1-${DIFFICULTIES.length}: start  |  H: high scores  |  Esc or P: pause`, labelStyle(18)).setOrigin(0.5);
+    this.add
+      .text(
+        cx,
+        630,
+        `Up-Down: players  |  L or LB / RB: unlimited lives  |  Left-Right: difficulty  |  Enter or 1-${DIFFICULTIES.length}: start  |  H: high scores  |  Esc or P: pause`,
+        labelStyle(18),
+      )
+      .setOrigin(0.5);
 
     // A little runner jogs along the track at the bottom of the screen, starting just off the left edge.
     this.runner = this.add.sprite(-60, GAME_HEIGHT - 44, runnerFrameKey('right', IDLE_FRAME)).setScale(1.2);
     // Loops the right-facing walk cycle; `update` moves the sprite along the track.
     this.runner.play(runnerWalkKey('right'));
 
-    // Keyboard: Up/Down (or W/S) switch between one and two players, Left/Right (or A/D) move the highlight,
-    // Enter or Space starts the highlighted difficulty, the number keys start a difficulty directly (1 is the first card, Easy),
-    // H opens the high scores. `onKeyPress` ignores auto-repeat and unhooks on shutdown.
+    // Keyboard: Up/Down (or W/S) switch between one and two players, L switches unlimited lives, Left/Right (or A/D) move the
+    // highlight, Enter or Space starts the highlighted difficulty, the number keys start a difficulty directly (1 is the first
+    // card, Easy), H opens the high scores. `onKeyPress` ignores auto-repeat and unhooks on shutdown.
     onKeyPress(this, ['UP', 'W', 'DOWN', 'S'], () => this.toggleMode());
+    onKeyPress(this, ['L'], () => this.toggleLives());
     onKeyPress(this, ['LEFT', 'A'], () => this.select(this.selected - 1));
     onKeyPress(this, ['RIGHT', 'D'], () => this.select(this.selected + 1));
     onKeyPress(this, ['ENTER', 'SPACE'], () => this.startSelected());
@@ -196,9 +227,10 @@ export class MenuScene extends Phaser.Scene {
 
     // Polled every frame so a held button reports once, as a press, instead of every frame.
     const events = this.pad.poll();
-    // D-pad or stick up/down switches between one and two players, left/right moves the highlight;
-    // a face button or Start starts it; Back/View opens the high scores.
+    // D-pad or stick up/down switches between one and two players, either bumper switches unlimited lives, left/right moves
+    // the highlight; a face button or Start starts it; Back/View opens the high scores.
     if (events.up || events.down) this.toggleMode();
+    if (events.shoulder) this.toggleLives();
     if (events.left) this.select(this.selected - 1);
     if (events.right) this.select(this.selected + 1);
     if (events.confirm || events.start) this.startSelected();
@@ -238,21 +270,27 @@ export class MenuScene extends Phaser.Scene {
     this.setMode(this.playerCount === 1 ? 2 : 1);
   }
 
+  /** Turns unlimited lives on or off for the next run. */
+  private toggleLives(): void {
+    this.unlimitedLives = !this.unlimitedLives;
+    this.livesToggle.setOn(this.unlimitedLives);
+  }
+
   /** Starts a run on the difficulty of the highlighted card. */
   private startSelected(): void {
     this.startGame(DIFFICULTIES[this.selected]);
   }
 
   /**
-   * Starts a new run at level 1 on one difficulty, with the chosen number of players. Ignored until `INPUT_DELAY_MS` has passed since the menu opened.
+   * Starts a new run at level 1 on one difficulty, with the chosen number of players and lives. Ignored until `INPUT_DELAY_MS` has passed since the menu opened.
    *
-   * @param difficulty - Difficulty to play; it stays fixed for the whole run, and so does the number of players.
+   * @param difficulty - Difficulty to play; it stays fixed for the whole run, and so do the other choices.
    */
   private startGame(difficulty: Difficulty): void {
     // A key or button still held from the previous screen must not start a game straight away.
     if (this.clockMs < INPUT_DELAY_MS) return;
     // The play scene gets a brand-new run: level 1 with no points.
-    this.scene.start(SceneKey.Play, { run: startRun(difficulty, this.playerCount) });
+    this.scene.start(SceneKey.Play, { run: startRun({ difficulty, playerCount: this.playerCount, unlimitedLives: this.unlimitedLives }) });
   }
 
   /** Opens the high-score screen, unless the menu opened less than `INPUT_DELAY_MS` ago. */
