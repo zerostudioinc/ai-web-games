@@ -1,5 +1,5 @@
 ## Space Shooter
-Version: 1.0
+Version: 1.1
 
 ### Instruction
 Create a browser-based 2D game using Vite, TypeScript, and Phaser 3. The name of the game is Space Shooter. This is a replica of the famous space invader with additional functionality and gameplay.
@@ -21,6 +21,7 @@ Requirements:
   - The player can use the defensive wall as cover. The defensive wall can only take a certain amount of hit before it is destroy, it should slowly decay as it is being shot at.
   - The player shooting the defensive wall will also destory the wall, the decay will be half the speed of the alien shot.
   - One shot will destroy the basic alien, there will be special aliens that requires two shots and they are place randomly in the formation, they must be spread around. When an alien is destroy a power-up is dropped. The power-up is drop by random aliens, each level has 10 power-ups drop. The power-up should not drop on top of a defensive wall. The player spacecraft must be in position to consume the power-ups (this might differ based on difficulty mode).
+  - The player power-ups should not carry over to the next level, it will reset on a new level.
   - The player spacecraft will also be destroy when hit by the alien shot, a life will be lose.
   - There are ten levels in the game, each level increment will make the alien shots rain down quicker with level 10 being the most challenging. Calculate the ideal shot speed rate for all the levels for normal difficulty.
 - The type of power-up drops.
