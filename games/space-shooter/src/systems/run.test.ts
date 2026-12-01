@@ -3,15 +3,12 @@
  */
 import { describe, expect, it } from 'vitest';
 import { LEVEL_COUNT } from './levels';
-import { createRng } from './rng';
-import { completeLevel, isRunComplete, planetOfLevel, startRun } from './run';
+import { completeLevel, isRunComplete, startRun } from './run';
 
 describe('startRun and completeLevel', () => {
   it("starts at level 1 with the difficulty's lives, and carries the points and lives forward", () => {
-    const run = startRun({ difficulty: 'hard', unlimitedLives: false, orientation: 'portrait' }, createRng(2));
+    const run = startRun({ difficulty: 'hard', unlimitedLives: false, orientation: 'portrait' });
     expect(run).toMatchObject({ level: 1, total: 0, lives: 3, orientation: 'portrait' });
-    expect(planetOfLevel(run, 1)).toBe('pluto');
-    expect(planetOfLevel(run, LEVEL_COUNT)).toBe('sun');
 
     const next = completeLevel(run, 1500, 2);
     expect(next).toMatchObject({ level: 2, total: 1500, lives: 2 });

@@ -14,8 +14,8 @@ import { formatHighScore, recordScore, type RecordedScore } from '../systems/hig
 import { onKeyPress } from '../systems/KeyPress';
 import { LEVEL_COUNT } from '../systems/levels';
 import { MenuPadInput } from '../systems/MenuPadInput';
-import { PLANET_LABELS } from '../systems/planets';
-import { planetOfLevel, startRun, type RunState } from '../systems/run';
+import { PLANET_LABELS, planetOfLevel } from '../systems/planets';
+import { startRun, type RunState } from '../systems/run';
 import { formatScore } from '../systems/score';
 import { canvasOrientation } from '../systems/screenOrientation';
 
@@ -76,7 +76,7 @@ export class ResultScene extends Phaser.Scene {
       this.won ? { text: 'VICTORY!', y: titleY, size: 104, top: '#fff59d', bottom: '#ff9a1f' } : { text: 'GAME OVER', y: titleY, size: portrait ? 82 : 104, top: '#ffcdd2', bottom: '#e53935' },
     ]);
     const lives = unlimitedLives ? ' with unlimited lives' : '';
-    const where = PLANET_LABELS[planetOfLevel(this.run, this.run.level)];
+    const where = PLANET_LABELS[planetOfLevel(this.run.level)];
     const subtitle = this.won
       ? `You drove the invaders out of the solar system: all ${LEVEL_COUNT} levels cleared on ${label}${lives}!`
       : `The invaders stopped you at ${where}, level ${this.run.level} of ${LEVEL_COUNT}, on ${label}.`;

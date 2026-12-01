@@ -1,35 +1,19 @@
 /**
- * Tests for the planet schedule: a run travels from Pluto to the Sun, always visiting the Moon right before the Earth.
+ * Tests for the planet of each level: a run always travels from Pluto to the Sun in the same order.
  */
 import { describe, expect, it } from 'vitest';
 import { LEVEL_COUNT } from './levels';
-import { PLANET_ORDER, planetSchedule } from './planets';
-import { createRng } from './rng';
+import { PLANET_LABELS, planetOfLevel } from './planets';
 
-describe('planetSchedule', () => {
-  it('starts at Pluto, ends at the Sun and visits the Moon right before the Earth', () => {
-    for (let seed = 0; seed < 50; seed++) {
-      const planets = planetSchedule(createRng(seed));
-      expect(planets).toHaveLength(LEVEL_COUNT);
-      expect(planets[0]).toBe('pluto');
-      expect(planets[LEVEL_COUNT - 1]).toBe('sun');
-      expect(planets.indexOf('earth') - planets.indexOf('moon')).toBe(1);
-    }
+describe('planetOfLevel', () => {
+  it('visits one planet per level, from the farthest from the Sun to the Sun itself', () => {
+    const planets = Array.from({ length: LEVEL_COUNT }, (_, index) => planetOfLevel(index + 1));
+    expect(planets).toEqual(['pluto', 'neptune', 'uranus', 'saturn', 'jupiter', 'mars', 'earth', 'venus', 'mercury', 'sun']);
+    expect(planets.every((planet) => PLANET_LABELS[planet])).toBe(true);
   });
 
-  it('keeps the order from the outside in, with no repeats', () => {
-    const planets = planetSchedule(createRng(7));
-    expect(new Set(planets).size).toBe(planets.length);
-    const positions = planets.map((planet) => PLANET_ORDER.indexOf(planet));
-    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
-  });
-
-  it('varies which planet is skipped from run to run', () => {
-    const skipped = new Set<string>();
-    for (let seed = 0; seed < 50; seed++) {
-      const planets = planetSchedule(createRng(seed));
-      skipped.add(PLANET_ORDER.filter((planet) => !planets.includes(planet)).join());
-    }
-    expect(skipped.size).toBeGreaterThan(3);
+  it('treats levels past either end as the first or last level', () => {
+    expect(planetOfLevel(0)).toBe('pluto');
+    expect(planetOfLevel(LEVEL_COUNT + 1)).toBe('sun');
   });
 });

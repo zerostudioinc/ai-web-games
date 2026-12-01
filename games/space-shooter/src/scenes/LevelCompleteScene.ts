@@ -13,8 +13,8 @@ import type { BattleStats } from '../systems/battle';
 import { DIFFICULTY_SETTINGS } from '../systems/difficulty';
 import { onKeyPress } from '../systems/KeyPress';
 import { MenuPadInput } from '../systems/MenuPadInput';
-import { PLANET_LABELS, type PlanetId } from '../systems/planets';
-import { isRunComplete, planetOfLevel, type RunState } from '../systems/run';
+import { PLANET_LABELS, planetOfLevel, type PlanetId } from '../systems/planets';
+import { isRunComplete, type RunState } from '../systems/run';
 import { formatScore, formatTime, type LevelScore } from '../systems/score';
 import { canvasOrientation } from '../systems/screenOrientation';
 import type { PlaySceneData } from './PlayScene';
@@ -119,7 +119,7 @@ export class LevelCompleteScene extends Phaser.Scene {
     new Button(this, cx, buttonY, {
       width: 400,
       height: 76,
-      label: last ? 'See results' : `Next: ${PLANET_LABELS[planetOfLevel(run, run.level)]}`,
+      label: last ? 'See results' : `Next: ${PLANET_LABELS[planetOfLevel(run.level)]}`,
       fontSize: 36,
       color: 0x69e08a,
       onClick: () => this.proceed(),
