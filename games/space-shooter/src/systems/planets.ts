@@ -1,19 +1,14 @@
 /**
- * The planets the levels are fought over. A run travels inward through the solar system: Pluto first, the Moon and then
- * the Earth on the way, and the Sun last. There are eleven stops for ten levels, so each run skips one of the others at
- * random, keeping the rest in order from the outside in.
+ * The planets the levels are fought over. Every run travels inward through the solar system in the same order, one body per
+ * level, from the farthest to the closest to the Sun: Pluto first and the Sun itself last.
  */
 import { LEVEL_COUNT } from './levels';
-import { shuffle, type Random } from './rng';
 
-/** Every body a level can be fought over. */
-export type PlanetId = 'pluto' | 'neptune' | 'uranus' | 'saturn' | 'jupiter' | 'mars' | 'moon' | 'earth' | 'venus' | 'mercury' | 'sun';
+/** Every body a level is fought over. */
+export type PlanetId = 'pluto' | 'neptune' | 'uranus' | 'saturn' | 'jupiter' | 'mars' | 'earth' | 'venus' | 'mercury' | 'sun';
 
-/** Every body, from the outside of the solar system in: the order the levels visit them. */
-export const PLANET_ORDER: readonly PlanetId[] = ['pluto', 'neptune', 'uranus', 'saturn', 'jupiter', 'mars', 'moon', 'earth', 'venus', 'mercury', 'sun'];
-
-/** Bodies a run always visits: the first level (Pluto), the Moon right before the Earth, and the final level (the Sun). */
-export const FIXED_PLANETS: readonly PlanetId[] = ['pluto', 'moon', 'earth', 'sun'];
+/** The body of each level, level 1 first: from the farthest from the Sun to the Sun itself, ten in all. */
+export const PLANET_ORDER: readonly PlanetId[] = ['pluto', 'neptune', 'uranus', 'saturn', 'jupiter', 'mars', 'earth', 'venus', 'mercury', 'sun'];
 
 /** Name of each body, as shown to the player. */
 export const PLANET_LABELS: Record<PlanetId, string> = {
@@ -23,7 +18,6 @@ export const PLANET_LABELS: Record<PlanetId, string> = {
   saturn: 'Saturn',
   jupiter: 'Jupiter',
   mars: 'Mars',
-  moon: 'The Moon',
   earth: 'Earth',
   venus: 'Venus',
   mercury: 'Mercury',
@@ -31,16 +25,9 @@ export const PLANET_LABELS: Record<PlanetId, string> = {
 };
 
 /**
- * Picks the body of every level of a run: all of them in order from the outside in, minus enough of the optional ones
- * (chosen at random) to leave one per level.
+ * The body a level is fought over. The order never changes, so a level always shows the same planet.
  *
- * @param random - Random source that chooses which bodies are skipped.
- * @param levelCount - Levels in the run; defaults to `LEVEL_COUNT`. It must be at least the number of fixed bodies.
- * @returns One body per level, level 1 first.
+ * @param level - 1-based level number; levels outside 1 to `LEVEL_COUNT` count as the first or last level.
+ * @returns That level's body.
  */
-export function planetSchedule(random: Random, levelCount: number = LEVEL_COUNT): PlanetId[] {
-  const optional = PLANET_ORDER.filter((planet) => !FIXED_PLANETS.includes(planet));
-  const skipCount = Math.max(0, PLANET_ORDER.length - levelCount);
-  const skipped = new Set(shuffle(random, optional).slice(0, skipCount));
-  return PLANET_ORDER.filter((planet) => !skipped.has(planet));
-}
+export const planetOfLevel = (level: number): PlanetId => PLANET_ORDER[Math.min(LEVEL_COUNT, Math.max(1, Math.round(level))) - 1];

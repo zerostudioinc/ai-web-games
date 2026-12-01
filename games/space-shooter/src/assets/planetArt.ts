@@ -1,16 +1,16 @@
 /**
  * Space backdrops, painted with the 2D canvas: a deep-space gradient with soft nebulae, a faint band of the Milky Way and a
- * field of stars, and the body a level is fought over drawn large near the edge of the screen. Every backdrop is randomised:
- * where the planet sits, its size, the details on its surface, the nebulae and the stars all change from level to level.
- * Each body has its own look: Pluto's pale heart, Neptune's dark spot, Uranus's thin upright rings, Saturn's great rings,
- * Jupiter's bands and red spot, red Mars with its ice cap, the cratered Moon, the blue Earth, cloudy Venus, scarred Mercury,
- * and finally the blazing Sun.
+ * field of stars, and the body a level is fought over drawn large near the edge of the screen. Nothing is left to chance: each
+ * body has a fixed place, size and seed for its details (craters, clouds, nebulae, stars), so a level looks the same every
+ * time it is played, while each level in turn looks different. Each body has its own look: Pluto's pale heart, Neptune's dark
+ * spot, Uranus's thin upright rings, Saturn's great rings, Jupiter's bands and red spot, red Mars with its ice cap, the blue
+ * Earth with the Moon beside it, cloudy Venus, scarred Mercury, and finally the blazing Sun.
  */
 import type Phaser from 'phaser';
 import { TextureKey, menuBackgroundKey } from '../config';
 import { SCREEN_SIZES, type Orientation } from '../systems/orientation';
 import type { PlanetId } from '../systems/planets';
-import { between, createRng, pick, randomSeed, type Random } from '../systems/rng';
+import { between, createRng, pick, type Random } from '../systems/rng';
 import { fillCircle, paint, repaint, type Ctx } from './paint';
 
 /** The colours of one body and of the sky around it. Colours are CSS strings; `rgb` values are 'r, g, b' for use with alpha. */
@@ -29,12 +29,14 @@ const LOOKS: Record<PlanetId, PlanetLook> = {
   saturn: { stops: ['#fff3cf', '#e6c98b', '#b08a4a', '#3a2a12'], atmosphere: '255, 225, 160', nebula: ['170, 130, 60', '90, 70, 150'], sky: ['#0d0a05', '#1a1530'] },
   jupiter: { stops: ['#fbe6c8', '#dcae7f', '#9e6a43', '#2c1a0e'], atmosphere: '255, 200, 150', nebula: ['190, 110, 60', '120, 60, 120'], sky: ['#0f0705', '#1d1024'] },
   mars: { stops: ['#ffb38a', '#e0602c', '#9c2f0f', '#2a0a03'], atmosphere: '255, 140, 100', nebula: ['200, 60, 40', '120, 40, 90'], sky: ['#120403', '#1e0a14'] },
-  moon: { stops: ['#f4f4f4', '#c6c6c9', '#85858c', '#26262b'], nebula: ['90, 100, 140', '60, 60, 90'], sky: ['#050608', '#0d1020'] },
   earth: { stops: ['#8fd0ff', '#2f7fe0', '#1546a0', '#04122e'], atmosphere: '130, 200, 255', nebula: ['40, 110, 220', '40, 160, 140'], sky: ['#020814', '#06183a'] },
   venus: { stops: ['#fff7d6', '#f1d08a', '#c08a3c', '#3c260c'], atmosphere: '255, 220, 140', nebula: ['210, 160, 70', '160, 90, 60'], sky: ['#120c03', '#24160a'] },
   mercury: { stops: ['#e4dcd3', '#aa9f94', '#6c625a', '#1f1b18'], nebula: ['150, 120, 100', '90, 80, 120'], sky: ['#0a0806', '#16121c'] },
   sun: { stops: ['#ffffff', '#fff6c2', '#ffd75a', '#ffa22e', '#ff7a12'], nebula: ['255, 140, 40', '255, 80, 30'], sky: ['#1a0602', '#2e1206'] },
 };
+
+/** The Moon's shading, from its lit spot to its night side; it is not a level of its own, but hangs small beside the Earth. */
+const MOON_STOPS: readonly string[] = ['#f4f4f4', '#c6c6c9', '#85858c', '#26262b'];
 
 /**
  * Runs a drawing with the canvas clipped to a disc.
@@ -400,7 +402,7 @@ function drawMars(ctx: Ctx, x: number, y: number, r: number, random: Random): vo
 }
 
 /**
- * Draws the Moon: grey, with dark seas and many craters.
+ * Draws the Moon: grey, with dark seas and many craters. It appears small in the distance on the Earth's level.
  *
  * @param ctx - Drawing context.
  * @param x - Centre x, px.
@@ -409,7 +411,7 @@ function drawMars(ctx: Ctx, x: number, y: number, r: number, random: Random): vo
  * @param random - Random source for its surface details.
  */
 function drawMoon(ctx: Ctx, x: number, y: number, r: number, random: Random): void {
-  sphere(ctx, x, y, r, LOOKS.moon.stops);
+  sphere(ctx, x, y, r, MOON_STOPS);
   clipped(ctx, x, y, r, () => {
     patches(ctx, x, y, r, 'rgba(70, 70, 80, 0.3)', 6, [0.12, 0.3], random);
     craters(ctx, x, y, r, 26, [0.02, 0.09], random);
@@ -548,7 +550,6 @@ const PAINTERS: Record<PlanetId, (ctx: Ctx, x: number, y: number, r: number, ran
   saturn: drawSaturn,
   jupiter: drawJupiter,
   mars: drawMars,
-  moon: drawMoon,
   earth: drawEarth,
   venus: drawVenus,
   mercury: drawMercury,
@@ -640,55 +641,86 @@ interface Placement {
   r: number; // radius, px
 }
 
+/** The places a body can sit: each hugs an edge of the screen, partly off it, so the body frames the action. */
+type Spot = 'bottomLeft' | 'bottomRight' | 'leftEdge' | 'rightEdge' | 'topRight' | 'sunrise';
+
 /**
- * Picks where a body appears: a random spot hugging one edge of the screen, partly off it, so it frames the action
- * without sitting in the middle of it. The Sun is huge, rising from a top corner.
+ * The centre of a body at a spot.
+ *
+ * @param spot - Where the body sits.
+ * @param width - Screen width, px.
+ * @param height - Screen height, px.
+ * @param r - The body's radius, px; how far it reaches past the screen's edge is a share of it.
+ * @returns The body's centre, px.
+ */
+function spotCentre(spot: Spot, width: number, height: number, r: number): { x: number; y: number } {
+  switch (spot) {
+    case 'bottomLeft':
+      return { x: r * 0.35, y: height - r * 0.3 };
+    case 'bottomRight':
+      return { x: width - r * 0.35, y: height - r * 0.3 };
+    case 'leftEdge':
+      return { x: -r * 0.05, y: height * 0.42 };
+    case 'rightEdge':
+      return { x: width + r * 0.05, y: height * 0.42 };
+    case 'topRight':
+      return { x: width - r * 0.6, y: r * 0.75 };
+    case 'sunrise':
+      // The Sun's spot: huge, rising from the top-right corner.
+      return { x: width + r * 0.05, y: -r * 0.3 };
+  }
+}
+
+/** How one level's backdrop is composed. */
+interface Composition {
+  spot: Spot; // where the body sits
+  scale: number; // the body's radius as a share of the screen's shorter side; ringed planets are smaller so their rings fit
+  seed: number; // seed of the details (surface, nebulae, stars), so the backdrop is drawn the same way every time
+}
+
+/** Each body's backdrop. Neighbouring levels sit their bodies on different sides, so each level looks fresh. */
+const COMPOSITIONS: Record<PlanetId, Composition> = {
+  pluto: { spot: 'bottomRight', scale: 0.4, seed: 101 },
+  neptune: { spot: 'leftEdge', scale: 0.42, seed: 202 },
+  uranus: { spot: 'rightEdge', scale: 0.3, seed: 303 },
+  saturn: { spot: 'bottomLeft', scale: 0.26, seed: 404 },
+  jupiter: { spot: 'rightEdge', scale: 0.44, seed: 505 },
+  mars: { spot: 'bottomLeft', scale: 0.38, seed: 606 },
+  earth: { spot: 'bottomRight', scale: 0.4, seed: 707 },
+  venus: { spot: 'leftEdge', scale: 0.4, seed: 808 },
+  mercury: { spot: 'topRight', scale: 0.32, seed: 909 },
+  sun: { spot: 'sunrise', scale: 0.78, seed: 1010 },
+};
+
+/**
+ * Where a body appears on a screen of the given size.
  *
  * @param planet - The body.
  * @param width - Screen width, px.
  * @param height - Screen height, px.
- * @param random - Random source.
  * @returns The body's centre and radius.
  */
-function placePlanet(planet: PlanetId, width: number, height: number, random: Random): Placement {
-  const short = Math.min(width, height);
-  if (planet === 'sun') {
-    const r = short * 0.78;
-    const right = random() < 0.5;
-    return { x: right ? width + r * 0.05 : -r * 0.05, y: -r * 0.3, r };
-  }
-  // Ringed planets are drawn smaller so their rings fit on screen.
-  const scale = planet === 'saturn' ? 0.25 : planet === 'uranus' ? 0.3 : planet === 'mercury' || planet === 'moon' ? 0.34 : 0.4;
-  const r = short * scale * between(random, 0.9, 1.15);
-  const spots: Placement[] = [
-    { x: r * 0.35, y: height - r * 0.3, r }, // bottom left
-    { x: width - r * 0.35, y: height - r * 0.3, r }, // bottom right
-    { x: width + r * 0.05, y: height * 0.42, r }, // right edge
-    { x: -r * 0.05, y: height * 0.42, r }, // left edge
-    { x: width - r * 0.6, y: r * 0.75, r }, // top right
-  ];
-  return pick(random, spots);
+function placePlanet(planet: PlanetId, width: number, height: number): Placement {
+  const { spot, scale } = COMPOSITIONS[planet];
+  const r = Math.min(width, height) * scale;
+  return { ...spotCentre(spot, width, height, r), r };
 }
 
 /**
- * Paints a whole level backdrop for a body: space, the body itself and, near the Earth and the Moon, the other one small in
- * the distance.
+ * Paints a whole level backdrop for a body: space, the body itself and, on the Earth's level, the Moon small in the
+ * distance. The same body and screen size always give the same picture.
  *
  * @param ctx - Drawing context.
  * @param planet - The body the level is fought over.
  * @param width - Screen width, px.
  * @param height - Screen height, px.
- * @param random - Random source.
  */
-function paintBackdrop(ctx: Ctx, planet: PlanetId, width: number, height: number, random: Random): void {
+function paintBackdrop(ctx: Ctx, planet: PlanetId, width: number, height: number): void {
+  const random = createRng(COMPOSITIONS[planet].seed);
   paintSpace(ctx, width, height, LOOKS[planet], random);
-  const place = placePlanet(planet, width, height, random);
-  // The Earth and the Moon keep each other company: the other one hangs small on the far side of the screen.
-  const companion: PlanetId | null = planet === 'moon' ? 'earth' : planet === 'earth' ? 'moon' : null;
-  if (companion) {
-    const r = Math.min(width, height) * (companion === 'earth' ? 0.09 : 0.05);
-    PAINTERS[companion](ctx, place.x < width / 2 ? width * 0.82 : width * 0.18, height * 0.3, r, random);
-  }
+  const place = placePlanet(planet, width, height);
+  // The Moon keeps the Earth company, hanging small on the far side of the screen.
+  if (planet === 'earth') drawMoon(ctx, place.x < width / 2 ? width * 0.82 : width * 0.18, height * 0.3, Math.min(width, height) * 0.05, random);
   PAINTERS[planet](ctx, place.x, place.y, place.r, random);
   // The Sun's level stays bright; everywhere else the edges darken more.
   vignette(ctx, width, height, planet === 'sun' ? 0.35 : 0.55);
@@ -701,13 +733,12 @@ function paintBackdrop(ctx: Ctx, planet: PlanetId, width: number, height: number
  * Paints the backdrop of a level, replacing the previous level's. Call it only once no image shows the old backdrop.
  *
  * @param scene - Scene used to create the texture (the play scene).
- * @param planet - The body the level is fought over.
+ * @param planet - The body the level is fought over; it alone decides the picture, which is the same every time.
  * @param orientation - The screen's orientation, which sets the backdrop's size.
- * @param seed - Seed of the random details; defaults to a fresh one, so every level looks different.
  */
-export function paintLevelBackground(scene: Phaser.Scene, planet: PlanetId, orientation: Orientation, seed: number = randomSeed()): void {
+export function paintLevelBackground(scene: Phaser.Scene, planet: PlanetId, orientation: Orientation): void {
   const { width, height } = SCREEN_SIZES[orientation];
-  repaint(scene, TextureKey.LevelBackground, width, height, (ctx) => paintBackdrop(ctx, planet, width, height, createRng(seed)));
+  repaint(scene, TextureKey.LevelBackground, width, height, (ctx) => paintBackdrop(ctx, planet, width, height));
 }
 
 /**

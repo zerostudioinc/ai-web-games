@@ -22,10 +22,10 @@ import { INTRO_MS, createBattle, isFrozen, laserSize, stepBattle, type BattleEve
 import { onKeyPress } from '../systems/KeyPress';
 import { playLayout, touchLayout, type PlayLayout } from '../systems/layout';
 import { MenuPadInput, type MenuPadEvents } from '../systems/MenuPadInput';
-import { PLANET_LABELS, type PlanetId } from '../systems/planets';
+import { PLANET_LABELS, planetOfLevel, type PlanetId } from '../systems/planets';
 import { POWER_UPS } from '../systems/powerUps';
 import { createRng, randomSeed } from '../systems/rng';
-import { completeLevel, planetOfLevel, startRun, type RunState } from '../systems/run';
+import { completeLevel, startRun, type RunState } from '../systems/run';
 import { levelScore } from '../systems/score';
 import { setCanvasOrientation } from '../systems/screenOrientation';
 import { ShipInput } from '../systems/ShipInput';
@@ -113,9 +113,9 @@ export class PlayScene extends Phaser.Scene {
     const touch = prefersTouchControls(this.sys.game.device.input.touch);
     this.layout = playLayout(run.orientation, touch);
     const { layout } = this;
-    this.planet = planetOfLevel(run, run.level);
+    this.planet = planetOfLevel(run.level);
 
-    // A fresh, randomised backdrop of this level's planet, with stars drifting over it.
+    // This level's planet backdrop, the same every time the level is played, with stars drifting over it.
     paintLevelBackground(this, this.planet, run.orientation);
     this.add.image(0, 0, TextureKey.LevelBackground).setOrigin(0).setDepth(0);
     this.starfield = new Starfield(this, run.orientation === 'landscape' ? 50 : 60, 1);
