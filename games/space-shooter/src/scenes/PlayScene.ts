@@ -44,7 +44,7 @@ type Phase = 'playing' | 'cleared' | 'gameOver';
 
 /** Scene data for PlayScene: a new run from the menu or result screen, the next level from the level-complete screen, or a restart. */
 export interface PlaySceneData {
-  run: RunState; // the run being played: its choices, the level to play, the points banked, the lives and the weapon
+  run: RunState; // the run being played: its choices, the level to play, the points banked and the lives
 }
 
 /** Choices of the run played when the scene starts without one, which normal play never does. */
@@ -121,13 +121,13 @@ export class PlayScene extends Phaser.Scene {
     this.starfield = new Starfield(this, run.orientation === 'landscape' ? 50 : 60, 1);
     this.tint = this.add.rectangle(0, 0, layout.width, layout.height, 0xffffff, 0).setOrigin(0).setDepth(2);
 
+    // Every level starts afresh with a plain laser: the battle never takes power-ups from the previous level.
     this.battle = createBattle({
       layout,
       difficulty: run.difficulty,
       level: run.level,
       lives: run.lives,
       unlimitedLives: run.unlimitedLives,
-      weapon: run.weapon,
       random: createRng(randomSeed()),
     });
     this.walls = new WallView(this, this.battle.walls);
@@ -191,7 +191,7 @@ export class PlayScene extends Phaser.Scene {
 
     this.clockMs += dt;
     this.phaseMs += dt;
-    // The controls still fly the ship after a level is won, so it can catch the power-ups still falling.
+    // The controls still fly the ship (without firing) while the level-cleared banner shows.
     const input: BattleInput = this.phase === 'gameOver' ? { move: 0, fire: false } : this.controls.read();
     // Long frames are split into short battle steps, so fast shots are tested often and never skip past a target.
     const events: BattleEvent[] = [];
@@ -324,6 +324,13 @@ export class PlayScene extends Phaser.Scene {
         }
         break;
       }
+      case 'powerUpExpired': {
+        // A power-up still in play when the level is won fizzles out in a puff of its own colour.
+        const color = POWER_UP_COLORS[event.powerUp];
+        fx.flash(event.x, event.y, color, 1, 240);
+        fx.burst(event.x, event.y, { count: 10, colors: [color, 0xffffff], speed: [40, 150], lifeMs: [180, 400], size: [0.3, 0.8] });
+        break;
+      }
       case 'cleared':
         break;
     }
@@ -356,7 +363,7 @@ export class PlayScene extends Phaser.Scene {
     if (this.phase === 'cleared' && this.phaseMs >= CLEAR_MS) {
       const score = levelScore(this.run.level, battle.elapsedMs, this.run.difficulty);
       const data: LevelCompleteData = {
-        run: completeLevel(this.run, score.points, battle.lives, battle.weapon),
+        run: completeLevel(this.run, score.points, battle.lives),
         level: this.run.level,
         planet: this.planet,
         elapsedMs: battle.elapsedMs,

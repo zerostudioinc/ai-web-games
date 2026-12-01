@@ -1,5 +1,6 @@
 /**
- * The ship's weapon: a single laser to begin with, upgraded by power-ups until the ship is destroyed.
+ * The ship's weapon: a single laser at the start of every level and every life, upgraded by power-ups until the ship is
+ * destroyed or the level ends.
  */
 import { MAX_ROCKETS, ROCKETS_PER_PICKUP, type PowerUpId } from './powerUps';
 
@@ -10,7 +11,7 @@ export interface WeaponState {
   rockets: number; // Guided Rockets left; while any are left, firing launches one instead of a laser
 }
 
-/** The weapon a new life starts with: one plain laser at a time. */
+/** The weapon every level and every new life starts with: one plain laser at a time. */
 export const BASIC_WEAPON: Readonly<WeaponState> = { split: false, double: false, rockets: 0 };
 
 /** Damage of a plain laser; a basic alien has 1 hit point and a special alien 2. */

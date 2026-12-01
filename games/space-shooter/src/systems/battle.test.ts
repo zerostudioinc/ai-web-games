@@ -41,7 +41,6 @@ function battle(overrides: Partial<BattleSetup> = {}, skipIntro = true): BattleS
     level: 1,
     lives: 5,
     unlimitedLives: false,
-    weapon: { ...BASIC_WEAPON },
     random: createRng(42),
     ...overrides,
   });
@@ -373,28 +372,36 @@ describe('clearing a level', () => {
     expect(state.elapsedMs).toBe(clock); // the clock has stopped
   });
 
-  it("hands Easy's power-ups still on their way to the ship when the level is cleared", () => {
-    const state = battle({ difficulty: 'easy' });
-    for (const alien of state.aliens.slice(1)) alien.alive = false;
-    const last = make(state.aliens[0], 'basic');
-    last.carrier = 'double';
-    laserAt(state, last);
-    expect(ofType(run(state, 64), 'powerUpCollected')).toMatchObject([{ powerUp: 'double' }]);
-    expect(state.status).toBe('cleared');
-    expect(state.weapon.double).toBe(true);
-    expect(state.drops).toHaveLength(0);
+  it('lets the power-ups still in play fizzle out when the level is won, on Easy too, as they would not carry over', () => {
+    for (const difficulty of ['easy', 'normal'] as const) {
+      const state = battle({ difficulty });
+      // One power-up already on its way down to the ship, and one carried by the last alien.
+      const { x } = state.ship;
+      state.drops.push({ id: 900, type: 'split', x, y: state.layout.shipY - 150, targetX: x, driftSpeed: 220, homing: difficulty === 'easy', ageMs: 0 });
+      for (const alien of state.aliens.slice(1)) alien.alive = false;
+      const last = make(state.aliens[0], 'basic');
+      last.carrier = 'double';
+      laserAt(state, last);
+      const events = run(state, 3000);
+      expect(state.status).toBe('cleared');
+      expect(ofType(events, 'powerUpExpired').map((event) => event.powerUp).sort()).toEqual(['double', 'split']);
+      expect(ofType(events, 'powerUpCollected')).toHaveLength(0);
+      expect(state.drops).toHaveLength(0);
+      expect(state.weapon).toEqual(BASIC_WEAPON);
+    }
   });
 
-  it('lets the ship catch a power-up still falling after the level is won, and alien shots can no longer hurt it', () => {
+  it('lets the shots and rockets already in the air fly on after the level is won, without hurting the ship', () => {
     const state = battle();
     state.ship.x = 300;
-    state.drops.push({ id: 900, type: 'split', x: 300, y: 300, targetX: 300, driftSpeed: 220, homing: false, ageMs: 0 });
     for (const alien of state.aliens) alien.alive = false;
     stepBattle(state, 16, IDLE);
     expect(state.status).toBe('cleared');
     shotAtShip(state);
-    expect(ofType(run(state, 3000), 'powerUpCollected')).toMatchObject([{ powerUp: 'split' }]);
-    expect(state.weapon.split).toBe(true);
+    state.rockets.push({ id: 901, x: 300, y: 400, vx: 0, vy: -620, ageMs: 0, targetId: null });
+    run(state, 1500);
+    expect(state.alienShots).toHaveLength(0); // it fell past the ship and off the field
+    expect(state.rockets).toHaveLength(0); // it flew off the top instead of hanging in mid-air
     expect(state.ship.alive).toBe(true);
     expect(state.lives).toBe(5);
     // The ship still answers the controls.

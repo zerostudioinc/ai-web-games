@@ -144,6 +144,7 @@ export type BattleEvent =
   | { type: 'shipRespawned'; x: number; y: number }
   | { type: 'powerUpDropped'; x: number; y: number; powerUp: PowerUpId }
   | { type: 'powerUpCollected'; x: number; y: number; powerUp: PowerUpId }
+  | { type: 'powerUpExpired'; x: number; y: number; powerUp: PowerUpId } // still in play when the level was won, so it fizzled out
   | { type: 'cleared' };
 
 /** The player's controls for one step. */
@@ -159,7 +160,6 @@ export interface BattleSetup {
   level: number; // 1-based
   lives: number; // lives at the start of the level
   unlimitedLives: boolean;
-  weapon: WeaponState; // upgrades carried in from the previous level
   random: Random; // drives every random choice of the battle
 }
 
@@ -178,7 +178,7 @@ export interface BattleState {
   elapsedMs: number; // level clock: time since the fly-in ended, ms
   lives: number;
   unlimitedLives: boolean;
-  weapon: WeaponState;
+  weapon: WeaponState; // the ship's upgrades: a plain laser at the start of the level and after every lost ship
   ship: ShipState;
   aliens: Alien[];
   formation: FormationState;
@@ -198,9 +198,10 @@ export interface BattleState {
 
 /**
  * Sets up a level: a fresh formation with its special aliens spread through it and its power-up carriers chosen at random,
- * undamaged walls and the ship in the middle of its lane.
+ * undamaged walls, and the ship in the middle of its lane with a plain laser, since power-ups never carry over from one
+ * level to the next.
  *
- * @param setup - The layout, difficulty, level, lives, weapon and random source.
+ * @param setup - The layout, difficulty, level, lives and random source.
  * @returns The battle, in its fly-in stage.
  */
 export function createBattle(setup: BattleSetup): BattleState {
@@ -230,7 +231,7 @@ export function createBattle(setup: BattleSetup): BattleState {
     elapsedMs: 0,
     lives: setup.lives,
     unlimitedLives: setup.unlimitedLives,
-    weapon: { ...setup.weapon },
+    weapon: { ...BASIC_WEAPON },
     ship: { x: laneCentre(layout), vx: 0, alive: true, respawnMs: 0, invulnerableMs: 0, cooldownMs: 0 },
     aliens,
     formation: createFormation(layout.formationStart),
@@ -337,12 +338,12 @@ export function stepBattle(state: BattleState, dtMs: number, input: BattleInput)
   const events: BattleEvent[] = [];
   if (state.status === 'defeated') return events;
   if (state.status === 'cleared') {
-    // The level is won and its clock has stopped, but the ship can still fly about and catch the power-ups still falling,
-    // and the shots already in the air fly on (alien shots can no longer hurt the ship).
+    // The level is won and its clock has stopped. The ship can still fly about (without firing), and the shots and rockets
+    // already in the air fly on; alien shots can no longer hurt the ship.
     updateShip(state, dtMs, input, events);
     updateLasers(state, dtMs, events);
+    updateRockets(state, dtMs, events);
     updateAlienShots(state, dtMs, events);
-    updateDrops(state, dtMs, events);
     return events;
   }
   updateShip(state, dtMs, input, events);
@@ -366,11 +367,9 @@ export function stepBattle(state: BattleState, dtMs: number, input: BattleInput)
   if (state.status === 'playing' && aliensLeft(state) === 0) {
     state.status = 'cleared';
     events.push({ type: 'cleared' });
-    // On Easy the power-ups still on their way would reach the ship anyway, so they are handed over at once.
-    if (state.settings.autoCollect) {
-      for (const drop of state.drops) collectPowerUp(state, drop, events);
-      state.drops = [];
-    }
+    // Power-ups do not carry over to the next level, so any still in play when the level is won fizzle out, on Easy too.
+    for (const drop of state.drops) events.push({ type: 'powerUpExpired', x: drop.x, y: drop.y, powerUp: drop.type });
+    state.drops = [];
   }
   return events;
 }
