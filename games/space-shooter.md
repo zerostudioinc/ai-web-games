@@ -1,5 +1,5 @@
 ## Space Shooter
-Version: 1.1
+Version: 1.2
 
 ### Instruction
 Create a browser-based 2D game using Vite, TypeScript, and Phaser 3. The name of the game is Space Shooter. This is a replica of the famous space invader with additional functionality and gameplay.
@@ -66,6 +66,6 @@ Style:
 - Overall make the game look nice, the menu should look pretty.
 - Generate a nice spacecraft figure with movement animation.
 - Generate a nice alien figure with basic and special alien to differentiate them clearly (the special alien will show sign of decay after being shot once before the second shot destroys it)
-- Randomise the game background for each level with the different planet in our solar system:
-  - start from pluto as the first level all the way to the sun, before earth, we should have a level of the moon then earth. The sun will be the final level.
+- The game background for each level will be the planets in our solar system displaying in the order from farthest to closest to the Sun:
+  - start from pluto as the first level all the way to the sun, including pluto and the sun there should be 10 levels. The sun will be the final level.
 - Each power-up should have different icons representing the power to enable the player to easily recognise each of the power-ups.
